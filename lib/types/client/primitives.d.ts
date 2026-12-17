@@ -36,6 +36,27 @@ export interface PrimitivesModule {
         title?: string;
         className?: string;
     }) => ReactNode;
+    readonly Menu?: (props: {
+        open: boolean;
+        anchor: ReactNode;
+        items: readonly {
+            id: string;
+            label: ReactNode;
+            icon?: ReactNode;
+            danger?: boolean;
+        }[];
+        selectedId?: string;
+        onSelect: (id: string) => void;
+        onClose: () => void;
+        align?: 'start' | 'end';
+        side?: 'bottom' | 'top' | 'right';
+        portal?: boolean;
+        className?: string;
+    }) => ReactNode;
+    readonly IconChevronDownOutline14?: (props: {
+        size?: number;
+        className?: string;
+    }) => ReactNode;
     readonly IconCheckOutline14: (props: {
         size?: number;
         className?: string;

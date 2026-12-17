@@ -13,6 +13,19 @@ export interface PrimitivesModule {
   readonly StateDot: (props: { state: 'done' | 'warning' | 'ongoing' | 'error'; size?: number; className?: string }) => ReactNode
   readonly Toast: (props: { text: string; icon?: ReactNode; onDone: () => void }) => ReactNode
   readonly Switch?: (props: { checked: boolean; onChange: (checked: boolean) => void; label?: string; disabled?: boolean; title?: string; className?: string }) => ReactNode
+  readonly Menu?: (props: {
+    open: boolean
+    anchor: ReactNode
+    items: readonly { id: string; label: ReactNode; icon?: ReactNode; danger?: boolean }[]
+    selectedId?: string
+    onSelect: (id: string) => void
+    onClose: () => void
+    align?: 'start' | 'end'
+    side?: 'bottom' | 'top' | 'right'
+    portal?: boolean
+    className?: string
+  }) => ReactNode
+  readonly IconChevronDownOutline14?: (props: { size?: number; className?: string }) => ReactNode
   readonly IconCheckOutline14: (props: { size?: number; className?: string }) => ReactNode
   readonly IconRefreshOutline16: (props: { size?: number; className?: string }) => ReactNode
 }
@@ -40,6 +53,8 @@ export const P: PrimitivesModule | null = (() => {
       StateDot: pick('StateDot'),
       Toast: pick('Toast'),
       Switch: pick('Switch'),
+      Menu: pick('Menu'),
+      IconChevronDownOutline14: pick('IconChevronDownOutlineRegular', 'IconChevronDownOutline14'),
       IconCheckOutline14: pick('IconCheckOutlineRegular', 'IconCheckOutline14'),
       IconRefreshOutline16: pick('IconRefreshOutlineMedium', 'IconRefreshOutline16'),
     } as unknown as PrimitivesModule

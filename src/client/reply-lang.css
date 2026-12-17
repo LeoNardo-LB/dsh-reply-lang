@@ -49,6 +49,9 @@
 
 /* Same shape as a built-in Settings selector: borderless pill, module fill. */
 .rl-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   height: 36px;
   padding: 0 12px;
   border: none;
@@ -63,6 +66,8 @@
 @media (hover: hover) { .rl-select:hover { background: var(--dsw-alias-interactive-bg-hover); } }
 .rl-select:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: 1px; }
 .rl-select:disabled { opacity: 0.5; cursor: default; }
+.rl-select-value { white-space: nowrap; }
+.rl-select-chevron { flex: none; color: var(--dsw-alias-label-tertiary); }
 
 .rl-number { display: inline-flex; width: 72px; flex: none; }
 .rl-number > * { width: 100%; box-sizing: border-box; }

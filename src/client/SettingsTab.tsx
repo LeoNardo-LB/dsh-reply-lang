@@ -54,14 +54,52 @@ function readDraft(value: Record<string, unknown>): Draft {
 function isMode(value: unknown): value is Mode { return (MODES as readonly unknown[]).includes(value) }
 function isKnown(code: string): boolean { return code === 'auto' || LANGS.some((lang) => lang.code === code) }
 
-function LangSelect(props: { value: string; disabled: boolean; systemNative: string; onCommit: (code: string) => void }): ReactNode {
+/** DSH's own dropdown grammar: a selector button anchored to the host Menu. */
+function SelectControl(props: { value: string; items: Array<{ id: string; label: string }>; disabled: boolean; label: string; dataAttr?: string; onCommit: (id: string) => void }): ReactNode {
+  const [open, setOpen] = useState(false)
+  const current = props.items.find((item) => item.id === props.value)?.label ?? props.value
+  if (U.Menu === undefined) {
+    return (
+      <select className="rl-select" data-rl={props.dataAttr} value={props.value} disabled={props.disabled} onChange={(event) => { void props.onCommit(event.target.value) }}>
+        {props.items.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+      </select>
+    )
+  }
   return (
-    <select className="rl-select" value={props.value} disabled={props.disabled} onChange={(event) => { void props.onCommit(event.target.value) }}>
-      <option value="auto">自动（系统：{props.systemNative}）</option>
-      {LANGS.map((lang) => <option key={lang.code} value={lang.code}>{lang.label} · {lang.native}</option>)}
-      {!isKnown(props.value) && <option value={props.value}>{props.value}</option>}
-    </select>
+    <U.Menu
+      open={open}
+      onClose={() => { setOpen(false) }}
+      align="end"
+      portal
+      selectedId={props.value}
+      items={props.items}
+      onSelect={(id) => { setOpen(false); void props.onCommit(id) }}
+      anchor={(
+        <button
+          type="button"
+          className="rl-select"
+          data-rl={props.dataAttr}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={props.label}
+          disabled={props.disabled}
+          onClick={() => { setOpen(!open) }}
+        >
+          <span className="rl-select-value">{current}</span>
+          {U.IconChevronDownOutline14 !== undefined && <U.IconChevronDownOutline14 size={14} className="rl-select-chevron" />}
+        </button>
+      )}
+    />
   )
+}
+
+function LangSelect(props: { value: string; disabled: boolean; systemNative: string; onCommit: (code: string) => void }): ReactNode {
+  const items: Array<{ id: string; label: string }> = [
+    { id: 'auto', label: '自动（系统：' + props.systemNative + '）' },
+    ...LANGS.map((lang) => ({ id: lang.code, label: lang.label + ' · ' + lang.native })),
+  ]
+  if (!isKnown(props.value)) items.push({ id: props.value, label: props.value })
+  return <SelectControl label="语言" value={props.value} disabled={props.disabled} items={items} onCommit={props.onCommit} />
 }
 
 /** One settings row: title + description on the left, control on the right. */
@@ -237,9 +275,14 @@ export function SettingsTab(props: SettingsTabProps): ReactNode {
         <div className="rl-card">
           <Row title="模式" desc={MODE_HINTS[mode]}>
             <div className="rl-control">
-              <select className="rl-select" data-rl="mode" value={mode} disabled={!writable} onChange={(event) => { if (isMode(event.target.value)) void scope.set('mode', event.target.value) }}>
-                {MODES.map((candidate) => <option key={candidate} value={candidate}>{MODE_LABELS[candidate]}</option>)}
-              </select>
+              <SelectControl
+                label="注入时机"
+                dataAttr="mode"
+                value={mode}
+                disabled={!writable}
+                items={MODES.map((candidate) => ({ id: candidate, label: MODE_LABELS[candidate] }))}
+                onCommit={(id) => { if (isMode(id)) void scope.set('mode', id) }}
+              />
             </div>
           </Row>
           {mode === 'every-n' && (
