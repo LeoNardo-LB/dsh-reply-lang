@@ -12,6 +12,7 @@ export interface PrimitivesModule {
   readonly Input: (props: { icon?: ReactNode; className?: string } & InputHTMLAttributes<HTMLInputElement>) => ReactNode
   readonly StateDot: (props: { state: 'done' | 'warning' | 'ongoing' | 'error'; size?: number; className?: string }) => ReactNode
   readonly Toast: (props: { text: string; icon?: ReactNode; onDone: () => void }) => ReactNode
+  readonly Switch?: (props: { checked: boolean; onChange: (checked: boolean) => void; label?: string; disabled?: boolean; title?: string; className?: string }) => ReactNode
   readonly IconCheckOutline14: (props: { size?: number; className?: string }) => ReactNode
   readonly IconRefreshOutline16: (props: { size?: number; className?: string }) => ReactNode
 }
@@ -38,6 +39,7 @@ export const P: PrimitivesModule | null = (() => {
       Input: pick('Input'),
       StateDot: pick('StateDot'),
       Toast: pick('Toast'),
+      Switch: pick('Switch'),
       IconCheckOutline14: pick('IconCheckOutlineRegular', 'IconCheckOutline14'),
       IconRefreshOutline16: pick('IconRefreshOutlineMedium', 'IconRefreshOutline16'),
     } as unknown as PrimitivesModule
