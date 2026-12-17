@@ -110,7 +110,7 @@ function SessionRow(props: { entry: SessionStats }): ReactNode {
   const lastDecision = entry.decisions.at(-1)?.strength ?? null
   return (
     <Row
-      title={entry.id.slice(0, 8)}
+      title={entry.id.replace(/^session-/, '').slice(0, 8)}
       desc={MODE_LABELS[entry.mode] + ' · ' + (lastDecision ?? '—')}
     >
       <div className="rl-bars" aria-label="最近 reasoning 的目标语言占比">
