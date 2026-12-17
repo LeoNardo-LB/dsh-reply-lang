@@ -4,7 +4,7 @@
  * dsh-zh-thinking / dsh-keepalive).
  */
 import type { ReactNode } from 'react'
-import { SettingsTab } from './SettingsTab.tsx'
+import { SettingsErrorBoundary, SettingsTab } from './SettingsTab.tsx'
 import type { SettingsScope } from './SettingsTab.tsx'
 
 export { SettingsTab } from './SettingsTab.tsx'
@@ -45,7 +45,11 @@ export function apply(ctx: ClientContext): void {
         ctx.slots.register(
           { name: 'settings.section', id: 'reply-lang', order: 60, label: () => '思考与回复语言', inject: () => ({ scope }) },
           function ReplyLangSettingsTab(props: { scope: SettingsScope }): ReactNode {
-            return <SettingsTab scope={props.scope} />
+            return (
+              <SettingsErrorBoundary>
+                <SettingsTab scope={props.scope} />
+              </SettingsErrorBoundary>
+            )
           },
         ),
       )

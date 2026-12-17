@@ -3,7 +3,8 @@
  * configuration form (hot-reloaded); the textareas keep a local draft and
    save on demand; the bottom block polls the read-only stats route.
  */
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Component, useEffect, useState, useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
 import { U } from './primitives.ts'
 import { injectStyles } from './styles.ts'
 import { LANGS } from '../lang.ts'
@@ -72,6 +73,30 @@ function Textarea(props: { label: string; value: string; disabled: boolean; onCh
 
 function percent(ratio: number | null): string { return ratio === null ? '—' : Math.round(ratio * 100) + '%' }
 
+interface BoundaryProps { children: ReactNode }
+interface BoundaryState { error: Error | null }
+
+/** Render-time failures surface as text instead of blanking the whole slot entry. */
+export class SettingsErrorBoundary extends Component<BoundaryProps, BoundaryState> {
+  override state: BoundaryState = { error: null }
+
+  static getDerivedStateFromError(error: Error): BoundaryState {
+    return { error }
+  }
+
+  override render(): ReactNode {
+    if (this.state.error !== null) {
+      return (
+        <div className="rl-root" data-rl="error">
+          <div className="rl-error-row">面板渲染出错：{String(this.state.error.message)}</div>
+          <U.Button variant="outline" size="sm" onClick={() => { this.setState({ error: null }) }}>重试</U.Button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
 function SessionRow(props: { entry: SessionStats }): React.ReactNode {
   const { entry } = props
   const samples = entry.samples.slice(-12)
@@ -100,7 +125,9 @@ function SessionRow(props: { entry: SessionStats }): React.ReactNode {
 
 export function SettingsTab(props: SettingsTabProps): React.ReactNode {
   const { scope } = props
-  const snapshot = useSyncExternalStore(scope.subscribe, () => scope.getSnapshot())
+  // Wrap the subscription: `scope.subscribe` is a prototype method and must not
+  // be handed to React as a bare reference (it would lose `this` and throw).
+  const snapshot = useSyncExternalStore((listener) => scope.subscribe(listener), () => scope.getSnapshot())
   const value = snapshot.value ?? {}
   const writable = snapshot.writable !== false
   const enabled = value.enabled !== false
