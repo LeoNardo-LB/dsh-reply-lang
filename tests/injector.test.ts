@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decideReminder, renderSystemText, stampFor, strengthFor } from '../src/injector.ts'
+import { decideReminder, otherShare, renderSystemText, stampFor, strengthFor } from '../src/injector.ts'
 import { normalizeConfig } from '../src/config.ts'
 import { DEFAULT_TEXTS, renderTemplate } from '../src/templates.ts'
 import { StatsCollector } from '../src/stats.ts'
@@ -7,7 +7,7 @@ import type { SessionView } from '../src/types.ts'
 
 const vars = { thinking: '简体中文', reply: '简体中文' }
 const view = (patch: Partial<SessionView> = {}): SessionView => ({
-  seq: 10, turnBoundarySeq: 3, stepInTurn: 2, lastReasoningBeforeTurn: null, lastReasoningAny: null, ...patch,
+  seq: 10, turnBoundarySeq: 3, stepInTurn: 2, lastAssistant: null, lastReasoningAny: null, ...patch,
 })
 const cfg = (patch: Partial<ReturnType<typeof normalizeConfig>> = {}) => ({ ...normalizeConfig({}), ...patch })
 
@@ -34,23 +34,36 @@ describe('stamps change exactly as often as the mode injects', () => {
 describe('strength', () => {
   it('is strong for every non-adaptive mode', () => {
     for (const mode of ['session-once', 'per-turn', 'per-step', 'every-n'] as const) {
-      expect(strengthFor(view({ lastReasoningBeforeTurn: { target: 9, other: 1, ratio: 0.9 } }), cfg({ mode }))).toBe('strong')
+      expect(strengthFor(view(), cfg({ mode }))).toBe('strong')
     }
   })
   it('adaptive starts short with no history and stays short while on target', () => {
     expect(strengthFor(view(), cfg())).toBe('short')
-    expect(strengthFor(view({ lastReasoningBeforeTurn: { target: 0, other: 0, ratio: null } }), cfg())).toBe('short')
-    expect(strengthFor(view({ lastReasoningBeforeTurn: { target: 70, other: 30, ratio: 0.7 } }), cfg())).toBe('short')
+    expect(strengthFor(view({ lastAssistant: { seq: 9, reasoning: { target: 0, other: 0, ratio: null }, reply: null } }), cfg())).toBe('short')
+    expect(strengthFor(view({ lastAssistant: { seq: 9, reasoning: { target: 70, other: 30, ratio: 0.7 }, reply: null } }), cfg())).toBe('short')
   })
-  it('adaptive escalates below the drift threshold and appends the correction', () => {
-    expect(strengthFor(view({ lastReasoningBeforeTurn: { target: 1, other: 9, ratio: 0.1 } }), cfg())).toBe('strong+correction')
-    const text = decideReminder(view({ lastReasoningBeforeTurn: { target: 1, other: 9, ratio: 0.1 } }), cfg(), vars).text
+  it('adaptive escalates when the other-language share exceeds the threshold and appends the correction', () => {
+    const lastAssistant = { seq: 9, reasoning: { target: 1, other: 9, ratio: 0.1 }, reply: null }
+    expect(otherShare(lastAssistant.reasoning)).toBeCloseTo(0.9)
+    expect(strengthFor(view({ lastAssistant }), cfg())).toBe('strong+correction')
+    const text = decideReminder(view({ lastAssistant }), cfg(), vars).text
     expect(text).toContain('【语言纠正】')
     expect(text).toContain('【思考语言·强制要求】')
     expect(text.startsWith('（语言提醒 · 回合 3）')).toBe(true)
   })
-  it('honours a custom threshold', () => {
-    expect(strengthFor(view({ lastReasoningBeforeTurn: { target: 70, other: 30, ratio: 0.7 } }), cfg({ driftThreshold: 0.8 }))).toBe('strong+correction')
+  it('adaptive also watches the visible reply text, independent of the reasoning', () => {
+    const lastAssistant = { seq: 9, reasoning: { target: 9, other: 1, ratio: 0.9 }, reply: { target: 1, other: 9, ratio: 0.1 } }
+    expect(strengthFor(view({ lastAssistant }), cfg())).toBe('strong+correction')
+  })
+  it('triggers on the latest assistant message even inside the current turn', () => {
+    const lastAssistant = { seq: 9, reasoning: { target: 1, other: 9, ratio: 0.1 }, reply: null }
+    expect(strengthFor(view({ seq: 10, turnBoundarySeq: 3, stepInTurn: 2, lastAssistant }), cfg())).toBe('strong+correction')
+    expect(strengthFor(view({ seq: 10, turnBoundarySeq: 3, stepInTurn: 2, lastAssistant: { ...lastAssistant, reasoning: { target: 9, other: 1, ratio: 0.9 } } }), cfg())).toBe('short')
+  })
+  it('honours a custom threshold (strictly above, not equal)', () => {
+    const lastAssistant = { seq: 9, reasoning: { target: 50, other: 50, ratio: 0.5 }, reply: null }
+    expect(strengthFor(view({ lastAssistant }), cfg({ driftThreshold: 0.4 }))).toBe('strong+correction')
+    expect(strengthFor(view({ lastAssistant }), cfg({ driftThreshold: 0.5 }))).toBe('short')
   })
 })
 

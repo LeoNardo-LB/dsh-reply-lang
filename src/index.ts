@@ -8,7 +8,7 @@ import { normalizeConfig } from './config.ts'
 import { Config } from './config.ts'
 import { detectSystemLanguage, resolveLang } from './locale.ts'
 import { decideReminder, renderSystemText } from './injector.ts'
-import { scanSession } from './session-scan.ts'
+import { scanSession, subagentLabelOf } from './session-scan.ts'
 import { StatsCollector } from './stats.ts'
 import type { TemplateVars } from './templates.ts'
 
@@ -91,10 +91,13 @@ export function apply(ctx: HostContext, config: unknown): void {
     const assembly = context as { session?: unknown; agent?: { session?: unknown } } | null | undefined
     const session = assembly?.session ?? assembly?.agent?.session
     const thinking = resolveLang(cfg.thinkingLang)
-    const view = scanSession(session, thinking.code)
-    const reply = resolveLang(cfg.replyLang).native
-    const decision = decideReminder(view, cfg, { thinking: thinking.native, reply })
-    const title = titleOf !== null ? titleOf(session) : ''
+    const reply = resolveLang(cfg.replyLang)
+    const view = scanSession(session, thinking.code, reply.code)
+    const decision = decideReminder(view, cfg, { thinking: thinking.native, reply: reply.native })
+    // Subagent-origin sessions never get a session/title; fall back to the
+    // label on their subagent/descriptor event (the name the UI shows).
+    const hostTitle = titleOf !== null ? titleOf(session) : ''
+    const title = hostTitle !== '' ? hostTitle : (subagentLabelOf(session) ?? '')
     collector.record(sessionIdOf(session), view, decision, cfg.mode, Date.now(), title)
     return decision.text
   }

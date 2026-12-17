@@ -27,6 +27,14 @@ export interface ScriptStats {
     /** target / (target + other); null when the text has no letters. */
     ratio: number | null;
 }
+/** The most recent assistant/message, split by what the model thought and what it said. */
+export interface LastAssistantStats {
+    seq: number;
+    /** Reasoning blocks, measured against the thinking language. */
+    reasoning: ScriptStats | null;
+    /** Visible text blocks, measured against the reply language. */
+    reply: ScriptStats | null;
+}
 export interface SessionView {
     /** Next event sequence number of the session (events live in [0, seq-1]). */
     seq: number;
@@ -34,8 +42,8 @@ export interface SessionView {
     turnBoundarySeq: number | null;
     /** Completed model steps inside the current turn, before this step. */
     stepInTurn: number;
-    /** Script stats of the last reasoning block written before the turn began. */
-    lastReasoningBeforeTurn: ScriptStats | null;
+    /** The most recent assistant/message's reasoning and reply script stats. */
+    lastAssistant: LastAssistantStats | null;
     /** Script stats and seq of the most recent reasoning block anywhere in the session. */
     lastReasoningAny: (ScriptStats & {
         seq: number;

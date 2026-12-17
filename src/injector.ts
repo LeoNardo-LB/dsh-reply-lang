@@ -7,7 +7,7 @@
  */
 import { renderTemplate } from './templates.ts'
 import type { TemplateVars } from './templates.ts'
-import type { Decision, ResolvedConfig, SessionView, Strength } from './types.ts'
+import type { Decision, ResolvedConfig, ScriptStats, SessionView, Strength } from './types.ts'
 
 export function stampFor(view: SessionView, cfg: ResolvedConfig): string {
   switch (cfg.mode) {
@@ -20,12 +20,25 @@ export function stampFor(view: SessionView, cfg: ResolvedConfig): string {
   }
 }
 
-/** Adaptive mode downgrades to the short reminder while the reasoning stays
- * on target and escalates to strong + correction once it drifts. */
+/** Share of letters belonging to languages other than the target script. */
+export function otherShare(stats: ScriptStats | null): number | null {
+  if (stats === null || stats.ratio === null) return null
+  return 1 - stats.ratio
+}
+
+/** Adaptive mode watches the most recent assistant/message: its reasoning is
+ * measured against the thinking language, its visible text against the reply
+ * language. If either drifted (other-language share above the threshold) the
+ * very next step gets strong + correction. */
 export function strengthFor(view: SessionView, cfg: ResolvedConfig): Strength {
   if (cfg.mode !== 'adaptive') return 'strong'
-  const ratio = view.lastReasoningBeforeTurn?.ratio
-  return ratio !== null && ratio !== undefined && ratio < cfg.driftThreshold ? 'strong+correction' : 'short'
+  const last = view.lastAssistant
+  if (last === null) return 'short'
+  const drifted = [last.reasoning, last.reply].some((stats) => {
+    const share = otherShare(stats)
+    return share !== null && share > cfg.driftThreshold
+  })
+  return drifted ? 'strong+correction' : 'short'
 }
 
 function bodyFor(strength: Strength, cfg: ResolvedConfig, vars: TemplateVars): string {

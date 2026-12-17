@@ -15,7 +15,7 @@ export const MODE_LABELS: Record<Mode, string> = {
 }
 
 export const MODE_HINTS: Record<Mode, string> = {
-  adaptive: '每个用户回合开头检查上一回合的思考语言：正常时只放一句短提醒，偏离时放强文案并附纠正。工具循环内不重复注入。',
+  adaptive: '每一步之前检查上一步模型的思考与回复：其他语言占比不超过阈值时只放一句短提醒；超过则立刻放强文案并附纠正。',
   'session-once': '整个会话只在第一步注入一次强文案。开销最小，但对长会话漂移没有纠正力。',
   'per-turn': '每个用户回合开头注入一次强文案（含工具循环中用户插话）。工具循环内不重复。',
   'per-step': '每次工具调用后都注入一次强文案。约束最强，但提醒会明显多于思考、历史增长最快。',
@@ -46,6 +46,15 @@ export interface ScriptStats {
   ratio: number | null
 }
 
+/** The most recent assistant/message, split by what the model thought and what it said. */
+export interface LastAssistantStats {
+  seq: number
+  /** Reasoning blocks, measured against the thinking language. */
+  reasoning: ScriptStats | null
+  /** Visible text blocks, measured against the reply language. */
+  reply: ScriptStats | null
+}
+
 export interface SessionView {
   /** Next event sequence number of the session (events live in [0, seq-1]). */
   seq: number
@@ -53,8 +62,8 @@ export interface SessionView {
   turnBoundarySeq: number | null
   /** Completed model steps inside the current turn, before this step. */
   stepInTurn: number
-  /** Script stats of the last reasoning block written before the turn began. */
-  lastReasoningBeforeTurn: ScriptStats | null
+  /** The most recent assistant/message's reasoning and reply script stats. */
+  lastAssistant: LastAssistantStats | null
   /** Script stats and seq of the most recent reasoning block anywhere in the session. */
   lastReasoningAny: (ScriptStats & { seq: number }) | null
 }

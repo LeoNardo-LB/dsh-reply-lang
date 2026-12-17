@@ -4,7 +4,7 @@
  * respect to the session: no writes, no caching, no side effects.
  */
 import { scriptStats } from './lang.ts'
-import type { ScriptStats, SessionView } from './types.ts'
+import type { LastAssistantStats, ScriptStats, SessionView } from './types.ts'
 
 export interface SessionLike { seq: number; eventAt(seq: number): unknown }
 
@@ -33,9 +33,14 @@ const EMPTY_VIEW: SessionView = {
   seq: 0,
   turnBoundarySeq: null,
   stepInTurn: 0,
-  lastReasoningBeforeTurn: null,
+  lastAssistant: null,
   lastReasoningAny: null,
 }
+
+/** How many events to look back for the most recent assistant/message. */
+export const ASSISTANT_SCAN_LIMIT = 300
+/** How far into a session to look for its subagent descriptor. */
+export const DESCRIPTOR_SCAN_LIMIT = 100
 
 /** Narrow an unknown value to the two members we rely on, or null. */
 export function toSessionLike(session: unknown): SessionLike | null {
@@ -70,6 +75,19 @@ export function reasoningText(event: EventLike | null): string {
   return parts.join('\n')
 }
 
+/** Concatenate the visible text blocks of one assistant/message event. */
+export function replyText(event: EventLike | null): string {
+  const content = event?.data?.message?.content
+  if (!Array.isArray(content)) return ''
+  const parts: string[] = []
+  for (const block of content) {
+    if (block === null || typeof block !== 'object') continue
+    const typed = block as { type?: unknown; text?: unknown }
+    if (typed.type === 'text' && typeof typed.text === 'string') parts.push(typed.text)
+  }
+  return parts.join('\n')
+}
+
 function lastReasoning(session: SessionLike, from: number, lang: string, limit: number): (ScriptStats & { seq: number }) | null {
   const floor = Math.max(0, from - limit)
   for (let seq = from - 1; seq >= floor; seq -= 1) {
@@ -83,10 +101,50 @@ function lastReasoning(session: SessionLike, from: number, lang: string, limit: 
 }
 
 /**
+ * The latest assistant/message that carried any text: its reasoning is
+ * measured against the thinking language and its visible reply against the
+ * reply language. Used by adaptive mode to react on the very next step.
+ */
+function lastAssistantView(session: SessionLike, from: number, thinkingLang: string, replyLang: string, limit: number): LastAssistantStats | null {
+  const floor = Math.max(0, from - limit)
+  for (let seq = from - 1; seq >= floor; seq -= 1) {
+    const event = eventAt(session, seq)
+    if (event?.type !== 'assistant/message') continue
+    const reasoning = reasoningText(event)
+    const reply = replyText(event)
+    if (reasoning.trim() === '' && reply.trim() === '') continue
+    return {
+      seq,
+      reasoning: reasoning.trim() === '' ? null : scriptStats(reasoning, thinkingLang),
+      reply: reply.trim() === '' ? null : scriptStats(reply, replyLang),
+    }
+  }
+  return null
+}
+
+/**
+ * The display label of a subagent session: `subagent/descriptor.label`.
+ * Subagent-origin sessions never receive a `session/title` (the auto title
+ * provider skips them), but their descriptor carries the name the UI shows.
+ */
+export function subagentLabelOf(session: unknown): string | null {
+  const s = toSessionLike(session)
+  if (s === null) return null
+  const end = Math.min(s.seq, DESCRIPTOR_SCAN_LIMIT)
+  for (let i = 0; i < end; i += 1) {
+    const event = eventAt(s, i) as unknown as { type?: unknown; data?: { label?: unknown } } | null
+    if (event === null || event.type !== 'subagent/descriptor') continue
+    const label = event.data?.label
+    if (typeof label === 'string' && label.trim() !== '') return label
+  }
+  return null
+}
+
+/**
  * Build the SessionView for the step about to run. The current step's own
  * assistant/message is not written yet, so every count is "before now".
  */
-export function scanSession(session: unknown, lang: string): SessionView {
+export function scanSession(session: unknown, lang: string, replyLang: string = lang): SessionView {
   const s = toSessionLike(session)
   if (s === null) return EMPTY_VIEW
   const seq = s.seq
@@ -105,14 +163,12 @@ export function scanSession(session: unknown, lang: string): SessionView {
   }
 
   const any = lastReasoning(s, seq, lang, REASONING_SCAN_LIMIT)
-  const head = boundary ?? seq
-  const beforeTurn = any !== null && any.seq < head ? any : lastReasoning(s, head, lang, REASONING_SCAN_LIMIT)
 
   return {
     seq,
     turnBoundarySeq: boundary,
     stepInTurn: steps,
-    lastReasoningBeforeTurn: beforeTurn === null ? null : { target: beforeTurn.target, other: beforeTurn.other, ratio: beforeTurn.ratio },
+    lastAssistant: lastAssistantView(s, seq, lang, replyLang, ASSISTANT_SCAN_LIMIT),
     lastReasoningAny: any,
   }
 }

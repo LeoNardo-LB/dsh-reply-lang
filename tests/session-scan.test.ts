@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scanSession } from '../src/session-scan.ts'
+import { scanSession, subagentLabelOf } from '../src/session-scan.ts'
 
 const zh = (text: string) => ({ type: 'assistant/message', data: { message: { content: [{ type: 'reasoning', text }] } } })
 const user = (text = '继续') => ({ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text }] } })
@@ -58,14 +58,15 @@ describe('scanSession', () => {
     expect(view.seq).toBe(9)
     expect(view.turnBoundarySeq).toBe(7)
     expect(view.stepInTurn).toBe(0)
-    expect(view.lastReasoningBeforeTurn?.ratio).toBe(0)
+    expect(view.lastAssistant?.seq).toBe(5)
+    expect(view.lastAssistant?.reasoning?.ratio).toBe(0)
     expect(view.lastReasoningAny?.seq).toBe(5)
   })
   it('counts completed steps inside the first turn before any second user message', () => {
     const view = scanSession(sessionAt(6), 'zh')
     expect(view.turnBoundarySeq).toBe(1)
     expect(view.stepInTurn).toBe(2)
-    expect(view.lastReasoningBeforeTurn).toBeNull()
+    expect(view.lastAssistant?.seq).toBe(5)
     expect(view.lastReasoningAny?.seq).toBe(5)
   })
   it('reads Chinese reasoning as on target', () => {
@@ -74,7 +75,7 @@ describe('scanSession', () => {
     expect(view.lastReasoningAny?.ratio).toBe(1)
   })
   it('returns the empty view without a usable session', () => {
-    const empty = { seq: 0, turnBoundarySeq: null, stepInTurn: 0, lastReasoningBeforeTurn: null, lastReasoningAny: null }
+    const empty = { seq: 0, turnBoundarySeq: null, stepInTurn: 0, lastAssistant: null, lastReasoningAny: null }
     expect(scanSession(null, 'zh')).toEqual(empty)
     expect(scanSession({}, 'zh')).toEqual(empty)
     expect(scanSession({ seq: Number.NaN, eventAt: () => null }, 'zh')).toEqual(empty)
@@ -85,6 +86,26 @@ describe('scanSession', () => {
     const view = scanSession(session, 'zh')
     expect(view.turnBoundarySeq).toBe(1)
     expect(view.stepInTurn).toBe(2)
+  })
+  it('reports the latest assistant message reply text against the reply language', () => {
+    const events = [
+      { type: 'session' },
+      user(),
+      { type: 'assistant/message', data: { message: { content: [{ type: 'reasoning', text: '思考中文' }, { type: 'text', text: 'Answer in English only' }] } } },
+    ]
+    const session: any = new FakeSession(events.length); session.events = events
+    const v2 = scanSession(session, 'zh', 'en')
+    expect(v2.lastAssistant?.seq).toBe(2)
+    expect(v2.lastAssistant?.reasoning?.ratio).toBe(1)
+    expect(v2.lastAssistant?.reply?.ratio).toBe(1)
+  })
+  it('reads the subagent descriptor label when no session/title exists', () => {
+    const desc = { type: 'subagent/descriptor', seq: 0, data: { label: '独立复核试排简历事实与文字' } }
+    const session: any = new FakeSession(2); session.events = [{ type: 'session' }, desc]
+    expect(subagentLabelOf(session)).toBe('独立复核试排简历事实与文字')
+    const main: any = new FakeSession(2); main.events = [{ type: 'session' }, user()]
+    expect(subagentLabelOf(main)).toBeNull()
+    expect(subagentLabelOf(null)).toBeNull()
   })
   it('survives eventAt throwing for some sequences', () => {
     const broken = new FakeSession(4)

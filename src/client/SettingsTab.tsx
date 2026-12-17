@@ -259,7 +259,7 @@ export function SettingsTab(props: SettingsTabProps): ReactNode {
             </div>
           </Row>
           {mode === 'adaptive' && (
-            <Row title="漂移阈值" desc="自适应模式：上一回合 reasoning 的目标字符占比低于此值（0–1）即视为偏离，改用强提醒并附纠正。">
+            <Row title="漂移阈值" desc="自适应模式：上一步模型的思考或回复中，其他语言占比高于此值（0–1）即视为偏离，立刻改用强提醒并附纠正。">
               <div className="rl-control">
                 <span className="rl-number">
                   <U.Input data-rl="threshold" inputMode="decimal" value={draft.driftThreshold} disabled={!writable} onChange={(event) => { setDraft({ ...draft, driftThreshold: event.target.value }) }} />
@@ -303,7 +303,7 @@ export function SettingsTab(props: SettingsTabProps): ReactNode {
           <Row block title="系统提示句" desc="写在系统提示开头和结尾各一句的固定句，会被提示缓存命中。支持 {{thinking}} / {{reply}} 占位符。">
             <textarea className="rl-textarea" data-rl="systemText" value={draft.systemText} disabled={!writable} spellCheck={false} onChange={(event) => { setDraft({ ...draft, systemText: event.target.value }) }} />
           </Row>
-          <Row block title="短提醒" desc="自适应模式 · 上一回合思考没有偏离时，每个用户回合开头的一句。">
+          <Row block title="短提醒" desc="自适应模式 · 上一步思考或回复没有偏离时，下一步使用的一句短提醒。">
             <textarea className="rl-textarea" data-rl="shortText" value={draft.shortText} disabled={!writable} spellCheck={false} onChange={(event) => { setDraft({ ...draft, shortText: event.target.value }) }} />
           </Row>
           <Row block title="强提醒" desc="其他模式 · 或自适应发现偏离时使用的提醒。">
