@@ -4,6 +4,8 @@
 
 首个开发版。
 
+- 提醒改为独立消息：移除 `systemPrompt.context` 注册（不再进 runtime-context 快照），改在 `agent/pre-step` 追加 `user/message`（`source.kind = reply-lang-reminder`、`form: snapshot`，section 只含本插件文本，外裹 `<system-reminder>`）；文本去重由插件自己维护（自适应漂移时每步重复强提醒）。
+- 豁免计数改为**任意强度**的连续提醒：每次偏离时发出的提醒都算一次（不再要求最强提醒），连续 N 次无效后静默，回到目标语言清零恢复。
 - 新增「连续失效豁免」：最强提醒发出后仍连续 N 次（默认 3，可配，0 关闭）思考或回复偏离目标语言，就静默该会话不再注入（Decision 为 `none`）；回到目标语言后自动清除豁免、重新开始计数。设置页新增「失效豁免」输入，效果面板强度显示中文（已豁免 / 短提醒 / 强提醒 / 强提醒 + 纠正）。
 - 自适应改为监控**最后一条 assistant/message**：reasoning 按思考语言、可见回复按回复语言分别统计，其他语言占比 > 漂移阈值即在下一步立刻强提醒 + 纠正；阈值语义从“目标占比低于阈值”改为“其他语言占比高于阈值”。
 - 效果面板：子 agent 会话没有 `session/title`（宿主自动标题排除它们），回退读 `subagent/descriptor.label` 作为会话名。

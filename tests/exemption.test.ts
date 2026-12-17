@@ -1,55 +1,71 @@
 import { describe, expect, it } from 'vitest'
 import { ReminderExemption } from '../src/exemption.ts'
+import type { Decision } from '../src/types.ts'
+
+const d = (strength: Decision['strength'], text: string): Decision => ({ strength, text, stamp: 'stamp' })
+const strong = (text: string) => d('strong+correction', text)
 
 describe('ReminderExemption', () => {
-  it('exempts after three consecutive drifts following the strongest reminder', () => {
+  it('counts only reminders emitted while drifting; an on-target reminder does not count', () => {
     const gate = new ReminderExemption()
-    // First drift: no strongest reminder has gone out yet, so it is not a strike.
-    expect(gate.decide('s', true, 'strong+correction', 3)).toBe('strong+correction')
-    // Now the strongest reminder was just sent; three further drift outputs fail it.
-    expect(gate.decide('s', true, 'strong+correction', 3)).toBe('strong+correction')
-    expect(gate.decide('s', true, 'strong+correction', 3)).toBe('strong+correction')
-    expect(gate.decide('s', true, 'strong+correction', 3)).toBe('none')
-    expect(gate.decide('s', true, 'strong+correction', 3)).toBe('none')
-    expect(gate.stateOf('s')?.exempt).toBe(true)
+    expect(gate.decide('s', false, d('short', 'short-1'), 3)).toEqual({ emit: true, exempt: false })
+    expect(gate.stateOf('s')?.attempts).toBe(0)
+    expect(gate.decide('s', true, strong('strong-1'), 3).emit).toBe(true)
+    expect(gate.stateOf('s')?.attempts).toBe(1)
   })
-  it('stays silent while drifting and recovers when the model is back on target', () => {
+  it('exempts after three consecutive ineffective reminders of ANY strength', () => {
     const gate = new ReminderExemption()
-    for (let i = 0; i < 4; i += 1) gate.decide('s', true, 'strong+correction', 3)
-    expect(gate.decide('s', true, 'strong+correction', 3)).toBe('none')
-    expect(gate.decide('s', false, 'short', 3)).toBe('short')
+    // A plain short reminder counts just like strong+correction.
+    expect(gate.decide('s', true, d('short', 's1'), 3).emit).toBe(true)
+    expect(gate.decide('s', true, d('short', 's2'), 3).emit).toBe(true)
+    expect(gate.decide('s', true, d('short', 's3'), 3).emit).toBe(true)
+    expect(gate.stateOf('s')?.attempts).toBe(3)
+    expect(gate.decide('s', true, d('short', 's4'), 3)).toEqual({ emit: false, exempt: true })
+  })
+  it('repeats the same strongest reminder while drifting in adaptive mode', () => {
+    const gate = new ReminderExemption()
+    for (let i = 0; i < 3; i += 1) expect(gate.decide('s', true, strong('same text'), 3).emit).toBe(true)
+    expect(gate.decide('s', true, strong('same text'), 3)).toEqual({ emit: false, exempt: true })
+  })
+  it('skips identical text for non-adaptive schedules (our own de-duplication)', () => {
+    const gate = new ReminderExemption()
+    expect(gate.decide('s', false, d('strong', 'same'), 3).emit).toBe(true)
+    expect(gate.decide('s', false, d('strong', 'same'), 3).emit).toBe(false)
+    expect(gate.decide('s', false, d('strong', 'next-turn'), 3).emit).toBe(true)
+  })
+  it('stays silent while exempt and recovers when the model is on target again', () => {
+    const gate = new ReminderExemption()
+    for (let i = 0; i < 3; i += 1) gate.decide('s', true, strong('S'), 3)
+    expect(gate.decide('s', true, strong('S'), 3).exempt).toBe(true)
+    expect(gate.decide('s', true, strong('S'), 3).emit).toBe(false)
+    const recovered = gate.decide('s', false, d('short', 'short again'), 3)
+    expect(recovered).toEqual({ emit: true, exempt: false })
+    expect(gate.stateOf('s')?.attempts).toBe(0)
     expect(gate.stateOf('s')?.exempt).toBe(false)
-    expect(gate.stateOf('s')?.strikes).toBe(0)
-    // A later drift is handled as fresh: short → strong+correction.
-    expect(gate.decide('s', true, 'strong+correction', 3)).toBe('strong+correction')
+    expect(gate.decide('s', true, strong('S2'), 3).emit).toBe(true)
+    expect(gate.stateOf('s')?.attempts).toBe(1)
   })
-  it('resets strikes when an output is on target before reaching the limit', () => {
+  it('resets attempts when an output is on target before reaching the limit', () => {
     const gate = new ReminderExemption()
-    gate.decide('s', true, 'strong+correction', 3)
-    gate.decide('s', true, 'strong+correction', 3)
-    gate.decide('s', true, 'strong+correction', 3)
-    expect(gate.stateOf('s')?.strikes).toBe(2)
-    gate.decide('s', false, 'short', 3)
-    expect(gate.stateOf('s')?.strikes).toBe(0)
-    expect(gate.decide('s', true, 'strong+correction', 3)).toBe('strong+correction')
+    gate.decide('s', true, strong('a'), 3)
+    gate.decide('s', true, strong('b'), 3)
+    expect(gate.stateOf('s')?.attempts).toBe(2)
+    gate.decide('s', false, d('short', 'good'), 3)
+    expect(gate.stateOf('s')?.attempts).toBe(0)
+    expect(gate.stateOf('s')?.exempt).toBe(false)
   })
-  it('applies to non-adaptive modes too (strong reminder repeats → exemption)', () => {
+  it('limit 0 disables the exemption (text-identical reminders are; drifted text changes still emit)', () => {
     const gate = new ReminderExemption()
-    expect(gate.decide('s', true, 'strong', 3)).toBe('strong') // last was none, not counted
-    expect(gate.decide('s', true, 'strong', 3)).toBe('strong') // strike 1
-    expect(gate.decide('s', true, 'strong', 3)).toBe('strong') // strike 2
-    expect(gate.decide('s', true, 'strong', 3)).toBe('none')   // strike 3 → exempt
-  })
-  it('limit 0 disables the exemption and clears bookkeeping', () => {
-    const gate = new ReminderExemption()
-    gate.decide('s', true, 'strong+correction', 3)
-    expect(gate.decide('s', true, 'strong+correction', 0)).toBe('strong+correction')
-    expect(gate.stateOf('s')).toBeUndefined()
+    expect(gate.decide('s', true, strong('S'), 0).emit).toBe(true)
+    expect(gate.decide('s', true, strong('S'), 0).emit).toBe(false)
+    expect(gate.stateOf('s')?.exempt).toBe(false)
+    expect(gate.decide('s', true, strong('S2'), 0).emit).toBe(true)
   })
   it('keeps sessions independent', () => {
     const gate = new ReminderExemption()
-    for (let i = 0; i < 4; i += 1) gate.decide('a', true, 'strong+correction', 3)
-    expect(gate.decide('a', true, 'strong+correction', 3)).toBe('none')
-    expect(gate.decide('b', true, 'strong+correction', 3)).toBe('strong+correction')
+    for (let i = 0; i < 3; i += 1) gate.decide('a', true, strong('a'), 3)
+    expect(gate.decide('a', true, strong('a'), 3).exempt).toBe(true)
+    expect(gate.decide('b', true, strong('b'), 3).emit).toBe(true)
+    expect(gate.stateOf('b')?.exempt).toBe(false)
   })
 })

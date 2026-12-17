@@ -1,27 +1,41 @@
 /**
- * Consecutive-failure exemption: once the strongest reminder has been sent and
- * the model still drifts for N consecutive assistant outputs, stop injecting
- * reminders for that session. Drifting is judged by the two language shares in
- * SessionView.lastAssistant; returning to the target language clears strikes
- * and the exemption, so a later drift starts fresh. In-memory, per Host process.
+ * Consecutive-failure exemption for the plugin's own reminder messages.
+ *
+ * Counting: every reminder emitted while the latest assistant output is
+ * drifting counts as one attempt — regardless of its strength (short reminder
+ * or strong+correction alike). After `limit` consecutive attempts the session
+ * is exempted and we stop injecting. Any on-target output resets attempts;
+ * while exempted it also clears the exemption so a later drift is handled
+ * fresh. In-memory, per Host process.
+ *
+ * The gate also owns our own de-duplication now that reminders are standalone
+ * messages instead of a DSH runtime-context snapshot: a reminder is emitted
+ * when its text changed (or every drifting step in adaptive mode, which is
+ * what the attempt counter is counting).
  */
-import type { Strength } from './types.ts';
+import type { Decision } from './types.ts';
 export interface ExemptionState {
-    strikes: number;
+    /** Reminders emitted while the last observed assistant output was drifting. */
+    attempts: number;
     exempt: boolean;
-    lastStrength: Strength;
+    /** Last text emitted for this session (text-identical reminders are skipped). */
+    lastText: string;
+}
+export interface GateResult {
+    emit: boolean;
+    exempt: boolean;
 }
 export declare const DEFAULT_EXEMPT_AFTER = 3;
 export declare class ReminderExemption {
     private readonly states;
     /**
-     * Resolve the strength actually emitted for this assembly.
+     * Decide whether this step emits a reminder and report whether the session is exempted.
      * @param sessionId session key ('' skips bookkeeping).
      * @param drifted whether the latest assistant output is still off target.
-     * @param base the strength the mode would use without exemption.
-     * @param limit consecutive ineffective max reminders before exempting; <=0 disables.
+     * @param base the mode's reminder decision (text, stamp, strength).
+     * @param limit consecutive ineffective reminders before exempting; <=0 disables the exemption.
      */
-    decide(sessionId: string, drifted: boolean, base: Strength, limit: number): Strength;
+    decide(sessionId: string, drifted: boolean, base: Decision, limit: number): GateResult;
     /** Test/diagnostic view. */
     stateOf(sessionId: string): ExemptionState | undefined;
 }

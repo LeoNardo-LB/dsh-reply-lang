@@ -300,7 +300,7 @@ export function SettingsTab(props: SettingsTabProps): ReactNode {
               </div>
             </Row>
           )}
-          <Row title="失效豁免" desc="最强提醒发出后仍连续 N 次思考或回复偏离目标语言，就停止提醒（0 关闭）；语言回到目标后自动恢复。">
+          <Row title="失效豁免" desc="连续 N 次提醒后思考或回复仍偏离目标语言，就停止提醒（0 关闭）；回到目标语言后自动恢复。">
             <div className="rl-control">
               <span className="rl-number">
                 <U.Input data-rl="exempt-after" inputMode="numeric" value={draft.exemptAfter} disabled={!writable} onChange={(event) => { setDraft({ ...draft, exemptAfter: event.target.value }) }} />
