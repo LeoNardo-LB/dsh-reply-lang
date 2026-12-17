@@ -1,0 +1,53 @@
+# dsh-reply-lang
+
+DeepSeek Harness 插件：让模型用指定语言**思考**（reasoning 通道）与**回复**，默认跟随系统语言。
+
+## 它解决什么
+
+DeepSeek 带 tools 时 `reasoning_content` 会回传进上下文，英文推理块一旦占多数就自我强化（见 [deepseek-ai/DeepSeek-V3#1826](https://github.com/deepseek-ai/DeepSeek-V3/issues/1826)）。固定提示是软信号；本插件把提醒**贴在生成点**（运行时快照末尾），并让你控制它的**频率与强度**。
+
+## 注入时机（设置页可选）
+
+| 模式 | 行为 |
+|---|---|
+| 自适应（默认） | 每个用户回合开头检查上一回合的思考语言：正常 → 一句短提醒；偏离 → 强提醒 + 纠正。工具循环内不重复 |
+| 会话仅一次 | 第一步注入一次强提醒 |
+| 每个用户回合 | 每回合开头一次强提醒（含工具循环中的插话） |
+| 每次工具调用后 | 每步一次强提醒，约束最强、开销最大 |
+| 固定间隔 | 回合内每 N 个模型步一次强提醒 |
+
+实现依赖 DSH 的快照去重：提醒首行带一个只在该注入时才变化的标记，同一标记内文本恒定，被去重跳过；标记变化才追加一份。
+
+## 语言
+
+- 思考语言与回复语言分别设置；`auto` 读取系统语言：`LC_ALL` > `LC_MESSAGES` > `LANG` → Linux `/etc/locale.conf` → ICU 区域设置（Windows / macOS 走这条）。
+- 偏离判定按目标书写系统统计：中文=汉字，日语=汉字+假名，韩语=谚文，俄语=西里尔，阿拉伯语=阿拉伯字母，其余=拉丁字母。目标字符占比低于阈值即视为偏离。
+
+## 文案
+
+四段文案（系统提示句 / 短提醒 / 强提醒 / 纠正）均可在设置页编辑，支持 `{{thinking}}` 与 `{{reply}}` 占位符，保存后立即生效。
+
+## 效果面板
+
+设置页底部显示最近 8 个会话最近 20 块 reasoning 的目标语言占比与注入强度；数据来自 Host 的只读端点 `/plugins/dsh-reply-lang/stats`，仅本机可访问，重启后清空。
+
+## 限制
+
+- 单次 completion 内部无法注入；自适应模式下，回合中途的漂移要等下一回合才会收到纠正。
+- 字符统计会把代码与标识符算作“偏离”，因此漂移阈值默认放宽到 0.3。
+- 效果数据是派生缓存，会话日志才是真相源。
+
+## 安装
+
+`plugin_manager` → `install_bundle` → `github:LeoNardo-LB/dsh-reply-lang`，要求 DSH `^0.3.0-rc.3`。
+
+## 开发
+
+```sh
+pnpm install
+pnpm test        # vitest
+pnpm typecheck   # tsc --noEmit
+pnpm build       # tsc + esbuild(client) + tsc(client types)
+```
+
+MIT

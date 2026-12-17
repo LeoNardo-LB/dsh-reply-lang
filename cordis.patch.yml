@@ -1,0 +1,6 @@
+# dsh-reply-lang bundle patch: inserts the plugin into any profile that
+# adds this package as a bundle. The row id doubles as the configForms
+# namespace the settings page reads and writes.
+- insert:
+    - id: reply-lang
+      name: 'dsh-reply-lang'

@@ -1,0 +1,115 @@
+/**
+ * dsh-reply-lang host half: two fixed system-prompt sentences (head/tail),
+ * one runtime-snapshot reminder whose stamp changes only as often as the
+ * configured mode injects, an optional read-only stats route for the settings
+ * page, and a volatile-aware enable switch.
+ */
+import { normalizeConfig } from './config.ts'
+import { Config } from './config.ts'
+import { detectSystemLanguage, resolveLang } from './locale.ts'
+import { decideReminder, renderSystemText } from './injector.ts'
+import { scanSession } from './session-scan.ts'
+import { StatsCollector } from './stats.ts'
+import type { TemplateVars } from './templates.ts'
+
+export const name = 'dsh-reply-lang'
+export const inject = ['systemPrompt']
+export { Config }
+
+/** Read-only JSON endpoint the settings page polls (GET/HEAD only). */
+export const STATS_PATH = '/plugins/dsh-reply-lang/stats'
+
+interface Contribution { name: string; order: number; text: string | ((context?: unknown) => string) }
+interface SystemPromptLike {
+  section(def: Contribution): () => void
+  context(def: Contribution): () => void
+}
+interface WebServerLike {
+  register(route: { kind: 'exact'; path: string; resource: (request: unknown) => Response }): () => void
+}
+/** Minimal structural view of the Cordis context we touch. */
+export interface HostContext {
+  systemPrompt: SystemPromptLike
+  webServer?: WebServerLike
+  effect(setup: () => (() => void) | void, label?: string): void
+  on(event: string, listener: () => void): () => void
+  inject(deps: string[], callback: (scope: HostContext & { webServer: WebServerLike }) => void): void
+}
+
+function mount(ctx: HostContext, systemText: () => string, reminderFor: (context: unknown) => string): Array<() => void> {
+  const disposers: Array<() => void> = []
+  try {
+    // Earliest behaviour instruction the model reads.
+    disposers.push(ctx.systemPrompt.section({ name: 'reply-lang-head', order: -90, text: systemText }))
+    // Last line of the system prompt, after DEPLOYMENT_PERSONA_SUFFIX (10200).
+    disposers.push(ctx.systemPrompt.section({ name: 'reply-lang-tail', order: 10250, text: systemText }))
+    // Closes the runtime snapshot: the last thing before generation.
+    disposers.push(ctx.systemPrompt.context({ name: 'reply-lang-reminder', order: 250, text: reminderFor }))
+  } catch (error) {
+    for (const dispose of disposers) { try { dispose() } catch { /* best effort */ } }
+    throw error
+  }
+  return disposers
+}
+
+function sessionIdOf(session: unknown): string {
+  if (session === null || typeof session !== 'object') return ''
+  const id = (session as { id?: unknown }).id
+  return typeof id === 'string' ? id : ''
+}
+
+export function apply(ctx: HostContext, config: unknown): void {
+  const collector = new StatsCollector()
+  const read = () => normalizeConfig(config)
+  const vars = (): TemplateVars => {
+    const cfg = read()
+    return { thinking: resolveLang(cfg.thinkingLang).native, reply: resolveLang(cfg.replyLang).native }
+  }
+
+  const reminderFor = (context: unknown): string => {
+    const cfg = read()
+    const assembly = context as { session?: unknown; agent?: { session?: unknown } } | null | undefined
+    const session = assembly?.session ?? assembly?.agent?.session
+    const thinking = resolveLang(cfg.thinkingLang)
+    const view = scanSession(session, thinking.code)
+    const reply = resolveLang(cfg.replyLang).native
+    const decision = decideReminder(view, cfg, { thinking: thinking.native, reply })
+    collector.record(sessionIdOf(session), view, decision, cfg.mode)
+    return decision.text
+  }
+
+  let active: Array<() => void> = []
+  const disposeAll = (): void => {
+    const previous = active
+    active = []
+    for (const dispose of previous) { try { dispose() } catch { /* best effort */ } }
+  }
+  const sync = (): void => {
+    if (read().enabled) {
+      if (active.length === 0) active = mount(ctx, () => renderSystemText(read(), vars()), reminderFor)
+    } else {
+      disposeAll()
+    }
+  }
+
+  ctx.effect(() => {
+    sync()
+    return disposeAll
+  }, 'reply-lang.registrations()')
+
+  // `enabled` and the texts are volatile: the Host mutates them in place and
+  // fires this event instead of re-running apply().
+  ctx.effect(() => ctx.on('loader/volatile-update', sync), 'reply-lang.volatile()')
+
+  // Stats for the settings page; stays inactive in profiles without a web server.
+  ctx.inject(['webServer'], (scope) => {
+    scope.effect(() => scope.webServer.register({
+      kind: 'exact',
+      path: STATS_PATH,
+      resource: () => new Response(
+        JSON.stringify(collector.snapshot(detectSystemLanguage())),
+        { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } },
+      ),
+    }), 'reply-lang.stats()')
+  })
+}
