@@ -43,7 +43,7 @@ function str(value: unknown, fallback: string): string { return typeof value ===
 function readDraft(value: Record<string, unknown>): Draft {
   return {
     everyN: String(typeof value.everyN === 'number' ? value.everyN : 5),
-    driftThreshold: String(typeof value.driftThreshold === 'number' ? value.driftThreshold : 0.3),
+    driftThreshold: String(typeof value.driftThreshold === 'number' ? value.driftThreshold : 0.4),
     systemText: str(value.systemText, DEFAULT_TEXTS.systemText),
     shortText: str(value.shortText, DEFAULT_TEXTS.shortText),
     strongText: str(value.strongText, DEFAULT_TEXTS.strongText),

@@ -72,7 +72,11 @@ describe('normalizeConfig', () => {
     expect(c.mode).toBe('adaptive')
     expect(c.enabled).toBe(true)
     expect(c.everyN).toBe(5)
+    expect(c.driftThreshold).toBe(0.4)
     expect(c.strongText).toBe(DEFAULT_TEXTS.strongText)
+  })
+  it('keeps the 0.4 default when the field is absent', () => {
+    expect(normalizeConfig({}).driftThreshold).toBe(0.4)
   })
   it('reads through a root Volatile ref and per-field refs', () => {
     const root = normalizeConfig({ get: () => ({ mode: 'per-step' }) })
