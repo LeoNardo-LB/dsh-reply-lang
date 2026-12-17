@@ -94,7 +94,7 @@
 .rl-bar-low { background: var(--dsw-alias-state-warn-primary); }
 .rl-bar-none { background: var(--dsw-alias-border-l2); height: 2px; }
 .rl-stat-value { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--dsw-alias-label-tertiary); min-width: 44px; text-align: right; }
-.rl-stat-id { font-family: var(--dsw-font-family-mono, ui-monospace, monospace); }
+.rl-stat-id { font-family: var(--dsw-font-markdown-code-font-family, ui-monospace, monospace); }
 .rl-empty { padding: 16px 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
 
 .rl-error-row { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-error-primary); }
