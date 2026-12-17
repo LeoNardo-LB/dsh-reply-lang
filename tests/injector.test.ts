@@ -97,6 +97,16 @@ describe('normalizeConfig', () => {
 })
 
 describe('StatsCollector', () => {
+  it('keeps the session title and prefers a later non-empty one', () => {
+    const collector = new StatsCollector()
+    const decision = { text: '', strength: 'short' as const, stamp: 'x' }
+    collector.record('s1', view(), decision, 'adaptive', 1, '')
+    expect(collector.snapshot('zh').sessions[0]?.title).toBeUndefined()
+    collector.record('s1', view(), decision, 'adaptive', 2, '语言插件讨论')
+    expect(collector.snapshot('zh').sessions[0]?.title).toBe('语言插件讨论')
+    collector.record('s1', view(), decision, 'adaptive', 3, '')
+    expect(collector.snapshot('zh').sessions[0]?.title).toBe('语言插件讨论')
+  })
   it('de-duplicates samples by reasoning seq and caps each list', () => {
     const collector = new StatsCollector()
     const decision = { text: '', strength: 'short' as const, stamp: 'x' }

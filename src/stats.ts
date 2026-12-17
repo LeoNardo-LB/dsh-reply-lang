@@ -14,7 +14,7 @@ export class StatsCollector {
   private readonly lastSampleSeq = new Map<string, number>()
 
   /** Record one assembly. Samples are de-duplicated by reasoning event seq. */
-  record(sessionId: string, view: SessionView, decision: Decision, mode: Mode, now: number = Date.now()): void {
+  record(sessionId: string, view: SessionView, decision: Decision, mode: Mode, now: number = Date.now(), title: string = ''): void {
     if (sessionId === '') return
     let entry = this.sessions.get(sessionId)
     if (entry === undefined) {
@@ -23,6 +23,7 @@ export class StatsCollector {
     }
     entry.mode = mode
     entry.lastSeen = now
+    if (title !== '') entry.title = title
     const latest = view.lastReasoningAny
     if (latest !== null && this.lastSampleSeq.get(sessionId) !== latest.seq) {
       this.lastSampleSeq.set(sessionId, latest.seq)

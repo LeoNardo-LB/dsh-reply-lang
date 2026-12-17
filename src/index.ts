@@ -27,13 +27,17 @@ interface SystemPromptLike {
 interface WebServerLike {
   register(route: { kind: 'exact'; path: string; resource: (request: unknown) => Response }): () => void
 }
+/** The host sessionTitle service (title snapshot projection). */
+interface SessionTitleLike {
+  get(session: unknown): { title?: unknown } | undefined
+}
 /** Minimal structural view of the Cordis context we touch. */
 export interface HostContext {
   systemPrompt: SystemPromptLike
   webServer?: WebServerLike
   effect(setup: () => (() => void) | void, label?: string): void
   on(event: string, listener: () => void): () => void
-  inject(deps: string[], callback: (scope: HostContext & { webServer: WebServerLike }) => void): void
+  inject(deps: string[], callback: (scope: HostContext & { webServer: WebServerLike } & { sessionTitle?: SessionTitleLike }) => void): void
 }
 
 function mount(ctx: HostContext, systemText: () => string, reminderFor: (context: unknown) => string): Array<() => void> {
@@ -61,6 +65,22 @@ function sessionIdOf(session: unknown): string {
 export function apply(ctx: HostContext, config: unknown): void {
   const collector = new StatsCollector()
   const read = () => normalizeConfig(config)
+
+  // Session titles for the stats panel: the host folds them from the log; we
+  // only read the snapshot. Kept optional so a host without the service still works.
+  let titleOf: ((session: unknown) => string) | null = null
+  ctx.inject(['sessionTitle'], (scope) => {
+    const service = scope.sessionTitle
+    if (service === undefined) return
+    titleOf = (session: unknown): string => {
+      try {
+        const snapshot = service.get(session)
+        return snapshot !== undefined && snapshot !== null && typeof snapshot.title === 'string' ? snapshot.title : ''
+      } catch {
+        return ''
+      }
+    }
+  })
   const vars = (): TemplateVars => {
     const cfg = read()
     return { thinking: resolveLang(cfg.thinkingLang).native, reply: resolveLang(cfg.replyLang).native }
@@ -74,7 +94,8 @@ export function apply(ctx: HostContext, config: unknown): void {
     const view = scanSession(session, thinking.code)
     const reply = resolveLang(cfg.replyLang).native
     const decision = decideReminder(view, cfg, { thinking: thinking.native, reply })
-    collector.record(sessionIdOf(session), view, decision, cfg.mode)
+    const title = titleOf !== null ? titleOf(session) : ''
+    collector.record(sessionIdOf(session), view, decision, cfg.mode, Date.now(), title)
     return decision.text
   }
 

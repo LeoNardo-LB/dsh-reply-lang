@@ -20,6 +20,12 @@ interface WebServerLike {
         resource: (request: unknown) => Response;
     }): () => void;
 }
+/** The host sessionTitle service (title snapshot projection). */
+interface SessionTitleLike {
+    get(session: unknown): {
+        title?: unknown;
+    } | undefined;
+}
 /** Minimal structural view of the Cordis context we touch. */
 export interface HostContext {
     systemPrompt: SystemPromptLike;
@@ -28,6 +34,8 @@ export interface HostContext {
     on(event: string, listener: () => void): () => void;
     inject(deps: string[], callback: (scope: HostContext & {
         webServer: WebServerLike;
+    } & {
+        sessionTitle?: SessionTitleLike;
     }) => void): void;
 }
 export declare function apply(ctx: HostContext, config: unknown): void;

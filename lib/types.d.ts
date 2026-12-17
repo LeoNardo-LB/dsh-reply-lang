@@ -54,6 +54,8 @@ export interface StatsSample {
 }
 export interface SessionStats {
     id: string;
+    /** Session title (may lag behind; empty until the host has one). */
+    title?: string;
     mode: Mode;
     lastSeen: number;
     samples: StatsSample[];

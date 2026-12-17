@@ -68,6 +68,8 @@ export interface Decision {
 export interface StatsSample { ratio: number | null; target: number; other: number; at: number }
 export interface SessionStats {
   id: string
+  /** Session title (may lag behind; empty until the host has one). */
+  title?: string
   mode: Mode
   lastSeen: number
   samples: StatsSample[]

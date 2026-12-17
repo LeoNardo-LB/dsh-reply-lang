@@ -8,7 +8,7 @@ export declare class StatsCollector {
     private readonly sessions;
     private readonly lastSampleSeq;
     /** Record one assembly. Samples are de-duplicated by reasoning event seq. */
-    record(sessionId: string, view: SessionView, decision: Decision, mode: Mode, now?: number): void;
+    record(sessionId: string, view: SessionView, decision: Decision, mode: Mode, now?: number, title?: string): void;
     private evict;
     snapshot(systemLang: string): StatsSnapshot;
 }
