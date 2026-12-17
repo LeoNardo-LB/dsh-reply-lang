@@ -75,7 +75,16 @@ export function apply(ctx: HostContext, config: unknown): void {
     const reply = resolveLang(cfg.replyLang).native
     const decision = decideReminder(view, cfg, { thinking: thinking.native, reply })
     collector.record(sessionIdOf(session), view, decision, cfg.mode)
-    return decision.text
+    // TEMP-DEBUG (remove after diagnosis)
+    const s = session as { seq?: unknown; eventAt?: unknown; id?: unknown } | null | undefined
+    const proto = s !== null && s !== undefined && typeof s === 'object' ? Object.getOwnPropertyNames(Object.getPrototypeOf(s)).slice(0, 18).join('|') : '-'
+    const typed = s as { seq?: number; eventAt?: (n: number) => { type?: string } } | null | undefined
+    const at = (n: number): string => { try { const e = typed?.eventAt?.(n); return e === undefined ? 'undef' : String(e.type) } catch (err) { return 'throw:' + String(err).slice(0, 40) } }
+    const seqNum = typeof typed?.seq === 'number' ? typed.seq : -1
+    const types: string[] = []
+    for (let k = 1; k <= 6; k += 1) types.push(at(seqNum - k))
+    const debug = '[rl-debug] typeof=' + typeof s + ' proto=' + proto + ' seq=' + String(typed?.seq) + ' eventAt=' + typeof typed?.eventAt + ' recent=' + types.join(',') + ' boundary=' + String(view.turnBoundarySeq) + ' steps=' + String(view.stepInTurn) + ' id=' + String(s?.id).slice(0, 8)
+    return decision.text + '\n' + debug
   }
 
   let active: Array<() => void> = []
