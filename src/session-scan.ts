@@ -10,7 +10,18 @@ export interface SessionLike { seq: number; eventAt(seq: number): unknown }
 
 interface EventLike {
   type?: string
-  data?: { message?: { content?: unknown } }
+  data?: { message?: { content?: unknown }; source?: { kind?: string } }
+}
+
+/**
+ * DSH logs several `user/message` kinds per step (runtime-context, time-context,
+ * * agent-instructions, …); only `kind === 'user'` is something the human typed,
+ * including a steer message sent mid-loop.
+ */
+export function isUserTurnBoundary(event: EventLike | null): boolean {
+  if (event === null) return false
+  if (event.type === 'turn/start') return true
+  return event.type === 'user/message' && event.data?.source?.kind === 'user'
 }
 
 /** How far back to look for the turn boundary; covers very long tool loops. */
@@ -32,7 +43,9 @@ export function toSessionLike(session: unknown): SessionLike | null {
   const candidate = session as { seq?: unknown; eventAt?: unknown }
   if (typeof candidate.eventAt !== 'function') return null
   if (typeof candidate.seq !== 'number' || !Number.isFinite(candidate.seq)) return null
-  const eventAt = candidate.eventAt as (seq: number) => unknown
+  // Bind: the real Session declares eventAt as a prototype method that reads
+  // `this`; calling it detached throws and would make every event unreadable.
+  const eventAt = (candidate.eventAt as (this: unknown, seq: number) => unknown).bind(candidate)
   return { seq: candidate.seq, eventAt }
 }
 
@@ -81,8 +94,7 @@ export function scanSession(session: unknown, lang: string): SessionView {
   let boundary: number | null = null
   const turnFloor = Math.max(0, seq - TURN_SCAN_LIMIT)
   for (let i = seq - 1; i >= turnFloor; i -= 1) {
-    const type = eventAt(s, i)?.type
-    if (type === 'user/message' || type === 'turn/start') { boundary = i; break }
+    if (isUserTurnBoundary(eventAt(s, i))) { boundary = i; break }
   }
 
   let steps = 0

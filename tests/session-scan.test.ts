@@ -2,22 +2,54 @@ import { describe, expect, it } from 'vitest'
 import { scanSession } from '../src/session-scan.ts'
 
 const zh = (text: string) => ({ type: 'assistant/message', data: { message: { content: [{ type: 'reasoning', text }] } } })
+const user = (text = '继续') => ({ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text }] } })
+const injected = (kind = 'runtime-context') => ({ type: 'user/message', data: { source: { kind }, content: [{ type: 'text', text: '<system-reminder>…' }] } })
 
 /** 0 session · 1 user · 2 zh reasoning · 3 tool/call · 4 tool/result · 5 en reasoning · 6 step/end · 7 user · 8 step/start */
 const EVENTS = [
   { type: 'session' },
-  { type: 'user/message' },
+  user(),
   zh('先读文件再决定'),
   { type: 'tool/call' },
   { type: 'tool/result' },
   zh('Now run the script and check the output'),
   { type: 'step/end' },
-  { type: 'user/message' },
+  user(),
   { type: 'step/start' },
 ]
 
-function sessionAt(seq: number) {
-  return { seq, eventAt: (i: number) => { if (i < 0 || i >= EVENTS.length) throw new Error('out of range'); return EVENTS[i] } }
+/** Same as EVENTS but with DSH's per-step injected user/messages sprinkled in. */
+const EVENTS_WITH_INJECTION = [
+  { type: 'session' },
+  user(),
+  injected('agent-instructions'),
+  injected('runtime-context'),
+  zh('先读文件再决定'),
+  injected('time-context'),
+  { type: 'tool/call' },
+  { type: 'tool/result' },
+  zh('Now run the script and check the output'),
+  injected('runtime-context'),
+  { type: 'step/end' },
+  { type: 'step/start' },
+]
+
+/** Mimics the real Session: `eventAt` is a prototype method that reads `this`,
+ * so a detached call (lost `this`) must fail loudly in the scan. */
+class FakeSession {
+  events = EVENTS
+  seq: number
+  constructor(seq: number) {
+    this.seq = seq
+  }
+  eventAt(i: number) {
+    if (i < 0 || i >= this.events.length) throw new Error('out of range')
+    return this.events[i]
+  }
+}
+
+function sessionAt(seq: number): FakeSession {
+  return new FakeSession(seq)
 }
 
 describe('scanSession', () => {
@@ -47,8 +79,16 @@ describe('scanSession', () => {
     expect(scanSession({}, 'zh')).toEqual(empty)
     expect(scanSession({ seq: Number.NaN, eventAt: () => null }, 'zh')).toEqual(empty)
   })
+  it('does not treat DSH-injected user/messages as turn boundaries', () => {
+    const session = new FakeSession(EVENTS_WITH_INJECTION.length)
+    session.events = EVENTS_WITH_INJECTION
+    const view = scanSession(session, 'zh')
+    expect(view.turnBoundarySeq).toBe(1)
+    expect(view.stepInTurn).toBe(2)
+  })
   it('survives eventAt throwing for some sequences', () => {
-    const broken = { seq: 4, eventAt: (i: number) => { if (i === 1) throw new Error('unreadable'); return EVENTS[i] } }
+    const broken = new FakeSession(4)
+    broken.eventAt = function (this: FakeSession, i: number) { if (i === 1) throw new Error('unreadable'); return this.events[i] }
     const view = scanSession(broken, 'zh')
     expect(view.turnBoundarySeq).toBeNull()
     expect(view.lastReasoningAny?.seq).toBe(2)

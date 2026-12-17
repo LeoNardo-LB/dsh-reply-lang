@@ -4,11 +4,13 @@ import { detectSystemLanguage, parseBcp47, parsePosixLocale, resolveLang } from 
 
 describe('scriptStats', () => {
   it('counts Han as target for zh and Latin as drift', () => {
-    expect(scriptStats('我在读 README', 'zh')).toEqual({ target: 3, other: 6, ratio: 3 / 9 })
+    expect(scriptStats('我在读 README', 'zh')).toEqual({ target: 3, other: 1, ratio: 3 / 4 })
+    expect(scriptStats('调用 toSessionLike 后 eventAt 正常', 'zh')).toEqual({ target: 5, other: 2, ratio: 5 / 7 })
   })
   it('reports ratio 0 when nothing is on target', () => {
     const stats = scriptStats('I am reading the docs', 'zh')
     expect(stats.target).toBe(0)
+    expect(stats.other).toBe(5)
     expect(stats.ratio).toBe(0)
   })
   it('treats Kana as target for ja but as drift for zh', () => {
@@ -16,7 +18,7 @@ describe('scriptStats', () => {
     expect(scriptStats('私は読む', 'zh').ratio).toBe(0.5)
   })
   it('treats Latin as target for en and Han as drift', () => {
-    expect(scriptStats('Reading 文档 now', 'en')).toEqual({ target: 10, other: 2, ratio: 10 / 12 })
+    expect(scriptStats('Reading 文档 now', 'en')).toEqual({ target: 10, other: 1, ratio: 10 / 11 })
   })
   it('ignores punctuation, digits and whitespace', () => {
     expect(scriptStats('123, .!? —', 'zh')).toEqual({ target: 0, other: 0, ratio: null })

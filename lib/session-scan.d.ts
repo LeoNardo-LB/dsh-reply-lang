@@ -9,8 +9,17 @@ interface EventLike {
         message?: {
             content?: unknown;
         };
+        source?: {
+            kind?: string;
+        };
     };
 }
+/**
+ * DSH logs several `user/message` kinds per step (runtime-context, time-context,
+ * * agent-instructions, …); only `kind === 'user'` is something the human typed,
+ * including a steer message sent mid-loop.
+ */
+export declare function isUserTurnBoundary(event: EventLike | null): boolean;
 /** How far back to look for the turn boundary; covers very long tool loops. */
 export declare const TURN_SCAN_LIMIT = 2000;
 /** How many events to look back for a reasoning block. */

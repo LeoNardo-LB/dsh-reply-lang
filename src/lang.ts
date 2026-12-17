@@ -52,17 +52,28 @@ function matchersFor(scripts: readonly string[]): RegExp[] {
 }
 
 /**
- * Count letters inside and outside the target script(s) of `lang`.
+ * Measure how much of `text` is in the target script(s) of `lang`.
+ *
+ * Target letters are counted per character (one Han character is one unit);
+ * non-target letters are counted per word (one run of letters is one unit),
+ * so an identifier such as `toSessionLike` counts once instead of 13 times.
+ * A Chinese paragraph that quotes code therefore still reads as on target.
  * Punctuation, digits, whitespace and symbols are ignored on both sides.
  */
 export function scriptStats(text: string, lang: string): ScriptStats {
   const matchers = matchersFor(targetScripts(lang))
   let target = 0
   let other = 0
+  let insideOtherWord = false
   for (const ch of text) {
-    if (!LETTER.test(ch)) continue
-    if (matchers.some((re) => re.test(ch))) target += 1
-    else other += 1
+    if (!LETTER.test(ch)) { insideOtherWord = false; continue }
+    if (matchers.some((re) => re.test(ch))) {
+      target += 1
+      insideOtherWord = false
+    } else {
+      if (!insideOtherWord) other += 1
+      insideOtherWord = true
+    }
   }
   const total = target + other
   return { target, other, ratio: total === 0 ? null : target / total }
