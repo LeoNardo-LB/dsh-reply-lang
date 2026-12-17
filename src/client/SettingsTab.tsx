@@ -29,6 +29,7 @@ export interface SettingsTabProps { scope: SettingsScope }
 interface Draft {
   everyN: string
   driftThreshold: string
+  exemptAfter: string
   systemText: string
   shortText: string
   strongText: string
@@ -44,6 +45,7 @@ function readDraft(value: Record<string, unknown>): Draft {
   return {
     everyN: String(typeof value.everyN === 'number' ? value.everyN : 5),
     driftThreshold: String(typeof value.driftThreshold === 'number' ? value.driftThreshold : 0.4),
+    exemptAfter: String(typeof value.exemptAfter === 'number' ? value.exemptAfter : 3),
     systemText: str(value.systemText, DEFAULT_TEXTS.systemText),
     shortText: str(value.shortText, DEFAULT_TEXTS.shortText),
     strongText: str(value.strongText, DEFAULT_TEXTS.strongText),
@@ -117,6 +119,8 @@ function Row(props: { title: string; desc?: ReactNode; block?: boolean; children
 
 function percent(ratio: number | null): string { return ratio === null ? '—' : Math.round(ratio * 100) + '%' }
 
+const STRENGTH_LABELS: Record<string, string> = { none: '已豁免', short: '短提醒', strong: '强提醒', 'strong+correction': '强提醒 + 纠正' }
+
 interface BoundaryProps { children: ReactNode }
 interface BoundaryState { error: Error | null }
 
@@ -149,7 +153,7 @@ function SessionRow(props: { entry: SessionStats }): ReactNode {
   return (
     <Row
       title={entry.title !== undefined && entry.title !== '' ? entry.title : entry.id.replace(/^session-/, '').slice(0, 8)}
-      desc={MODE_LABELS[entry.mode] + ' · ' + (lastDecision ?? '—')}
+      desc={MODE_LABELS[entry.mode] + ' · ' + (lastDecision === null ? '—' : (STRENGTH_LABELS[lastDecision] ?? lastDecision))}
     >
       <div className="rl-bars" aria-label="最近 reasoning 的目标语言占比">
         {samples.map((sample, index) => (
@@ -210,8 +214,10 @@ export function SettingsTab(props: SettingsTabProps): ReactNode {
     try {
       const everyN = Math.min(500, Math.max(1, Math.round(Number(draft.everyN))))
       const threshold = Math.min(1, Math.max(0, Number(draft.driftThreshold)))
+      const exemptAfter = Math.min(50, Math.max(0, Math.round(Number(draft.exemptAfter))))
       if (Number.isFinite(everyN) && String(everyN) !== serverDraft.everyN) await scope.set('everyN', everyN)
       if (Number.isFinite(threshold) && String(threshold) !== serverDraft.driftThreshold) await scope.set('driftThreshold', threshold)
+      if (Number.isFinite(exemptAfter) && String(exemptAfter) !== serverDraft.exemptAfter) await scope.set('exemptAfter', exemptAfter)
       for (const key of ['systemText', 'shortText', 'strongText', 'correctionText'] as const) {
         if (draft[key].trim() !== '' && draft[key] !== serverDraft[key]) await scope.set(key, draft[key])
       }
@@ -294,6 +300,13 @@ export function SettingsTab(props: SettingsTabProps): ReactNode {
               </div>
             </Row>
           )}
+          <Row title="失效豁免" desc="最强提醒发出后仍连续 N 次思考或回复偏离目标语言，就停止提醒（0 关闭）；语言回到目标后自动恢复。">
+            <div className="rl-control">
+              <span className="rl-number">
+                <U.Input data-rl="exempt-after" inputMode="numeric" value={draft.exemptAfter} disabled={!writable} onChange={(event) => { setDraft({ ...draft, exemptAfter: event.target.value }) }} />
+              </span>
+            </div>
+          </Row>
         </div>
       </section>
 

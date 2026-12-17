@@ -26,19 +26,24 @@ export function otherShare(stats: ScriptStats | null): number | null {
   return 1 - stats.ratio
 }
 
-/** Adaptive mode watches the most recent assistant/message: its reasoning is
- * measured against the thinking language, its visible text against the reply
- * language. If either drifted (other-language share above the threshold) the
- * very next step gets strong + correction. */
-export function strengthFor(view: SessionView, cfg: ResolvedConfig): Strength {
-  if (cfg.mode !== 'adaptive') return 'strong'
+/** Whether the latest assistant/message contains reasoning or reply text whose
+ * other-language share exceeds cfg.driftThreshold. */
+export function isDrifting(view: SessionView, cfg: Pick<ResolvedConfig, 'driftThreshold'>): boolean {
   const last = view.lastAssistant
-  if (last === null) return 'short'
-  const drifted = [last.reasoning, last.reply].some((stats) => {
+  if (last === null) return false
+  return [last.reasoning, last.reply].some((stats) => {
     const share = otherShare(stats)
     return share !== null && share > cfg.driftThreshold
   })
-  return drifted ? 'strong+correction' : 'short'
+}
+
+/** Adaptive mode watches the most recent assistant/message: its reasoning is
+ * measured against the thinking language, its visible text against the reply
+ * language. If either drifted the very next step gets strong + correction. */
+export function strengthFor(view: SessionView, cfg: ResolvedConfig): Strength {
+  if (cfg.mode !== 'adaptive') return 'strong'
+  if (view.lastAssistant === null) return 'short'
+  return isDrifting(view, cfg) ? 'strong+correction' : 'short'
 }
 
 function bodyFor(strength: Strength, cfg: ResolvedConfig, vars: TemplateVars): string {
@@ -47,10 +52,15 @@ function bodyFor(strength: Strength, cfg: ResolvedConfig, vars: TemplateVars): s
   return strength === 'strong+correction' ? strong + '\n\n' + renderTemplate(cfg.correctionText, vars) : strong
 }
 
-export function decideReminder(view: SessionView, cfg: ResolvedConfig, vars: TemplateVars): Decision {
+/** Render the reminder for an explicit strength; 'none' means a silent (exempted) step. */
+export function reminderWithStrength(view: SessionView, cfg: ResolvedConfig, vars: TemplateVars, strength: Strength): Decision {
   const stamp = stampFor(view, cfg)
-  const strength = strengthFor(view, cfg)
-  return { text: '（语言提醒 · ' + stamp + '）\n' + bodyFor(strength, cfg, vars), strength, stamp }
+  const text = strength === 'none' ? '' : '（语言提醒 · ' + stamp + '）\n' + bodyFor(strength, cfg, vars)
+  return { text, strength, stamp }
+}
+
+export function decideReminder(view: SessionView, cfg: ResolvedConfig, vars: TemplateVars): Decision {
+  return reminderWithStrength(view, cfg, vars, strengthFor(view, cfg))
 }
 
 /** The two fixed sentences placed at the head and tail of the system prompt. */

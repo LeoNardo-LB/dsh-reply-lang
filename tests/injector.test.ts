@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decideReminder, otherShare, renderSystemText, stampFor, strengthFor } from '../src/injector.ts'
+import { decideReminder, otherShare, reminderWithStrength, renderSystemText, stampFor, strengthFor } from '../src/injector.ts'
 import { normalizeConfig } from '../src/config.ts'
 import { DEFAULT_TEXTS, renderTemplate } from '../src/templates.ts'
 import { StatsCollector } from '../src/stats.ts'
@@ -60,6 +60,11 @@ describe('strength', () => {
     expect(strengthFor(view({ seq: 10, turnBoundarySeq: 3, stepInTurn: 2, lastAssistant }), cfg())).toBe('strong+correction')
     expect(strengthFor(view({ seq: 10, turnBoundarySeq: 3, stepInTurn: 2, lastAssistant: { ...lastAssistant, reasoning: { target: 9, other: 1, ratio: 0.9 } } }), cfg())).toBe('short')
   })
+  it('renders a silent decision for the exempted strength', () => {
+    const silent = reminderWithStrength(view(), cfg(), vars, 'none')
+    expect(silent.strength).toBe('none')
+    expect(silent.text).toBe('')
+  })
   it('honours a custom threshold (strictly above, not equal)', () => {
     const lastAssistant = { seq: 9, reasoning: { target: 50, other: 50, ratio: 0.5 }, reply: null }
     expect(strengthFor(view({ lastAssistant }), cfg({ driftThreshold: 0.4 }))).toBe('strong+correction')
@@ -86,6 +91,7 @@ describe('normalizeConfig', () => {
     expect(c.enabled).toBe(true)
     expect(c.everyN).toBe(5)
     expect(c.driftThreshold).toBe(0.4)
+    expect(c.exemptAfter).toBe(3)
     expect(c.strongText).toBe(DEFAULT_TEXTS.strongText)
   })
   it('keeps the 0.4 default when the field is absent', () => {

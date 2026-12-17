@@ -14,6 +14,8 @@ export interface ResolvedConfig {
     thinkingLang: string;
     replyLang: string;
     driftThreshold: number;
+    /** Consecutive ineffective strongest reminders before this session is exempted (0 = off). */
+    exemptAfter: number;
     systemText: string;
     shortText: string;
     strongText: string;

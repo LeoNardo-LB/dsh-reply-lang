@@ -11,6 +11,7 @@ export declare const Config: Schema<Schemastery.ObjectS<NoInfer<{
     thinkingLang: Schema<string, string, "volatile-defined">;
     replyLang: Schema<string, string, "volatile-defined">;
     driftThreshold: Schema<number, number, "volatile-defined">;
+    exemptAfter: Schema<number, number, "volatile-defined">;
     systemText: Schema<string, string, "volatile-defined">;
     shortText: Schema<string, string, "volatile-defined">;
     strongText: Schema<string, string, "volatile-defined">;
@@ -22,6 +23,7 @@ export declare const Config: Schema<Schemastery.ObjectS<NoInfer<{
     thinkingLang: Schema<string, string, "volatile-defined">;
     replyLang: Schema<string, string, "volatile-defined">;
     driftThreshold: Schema<number, number, "volatile-defined">;
+    exemptAfter: Schema<number, number, "volatile-defined">;
     systemText: Schema<string, string, "volatile-defined">;
     shortText: Schema<string, string, "volatile-defined">;
     strongText: Schema<string, string, "volatile-defined">;

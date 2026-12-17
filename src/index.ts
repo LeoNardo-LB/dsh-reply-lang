@@ -7,7 +7,8 @@
 import { normalizeConfig } from './config.ts'
 import { Config } from './config.ts'
 import { detectSystemLanguage, resolveLang } from './locale.ts'
-import { decideReminder, renderSystemText } from './injector.ts'
+import { decideReminder, isDrifting, reminderWithStrength, renderSystemText } from './injector.ts'
+import { ReminderExemption } from './exemption.ts'
 import { scanSession, subagentLabelOf } from './session-scan.ts'
 import { StatsCollector } from './stats.ts'
 import type { TemplateVars } from './templates.ts'
@@ -64,6 +65,7 @@ function sessionIdOf(session: unknown): string {
 
 export function apply(ctx: HostContext, config: unknown): void {
   const collector = new StatsCollector()
+  const exemption = new ReminderExemption()
   const read = () => normalizeConfig(config)
 
   // Session titles for the stats panel: the host folds them from the log; we
@@ -93,12 +95,18 @@ export function apply(ctx: HostContext, config: unknown): void {
     const thinking = resolveLang(cfg.thinkingLang)
     const reply = resolveLang(cfg.replyLang)
     const view = scanSession(session, thinking.code, reply.code)
-    const decision = decideReminder(view, cfg, { thinking: thinking.native, reply: reply.native })
+    const vars = { thinking: thinking.native, reply: reply.native }
+    const base = decideReminder(view, cfg, vars)
+    // Consecutive-failure exemption: after N ineffective strongest reminders
+    // this session goes silent until the model returns to the target language.
+    const sessionId = sessionIdOf(session)
+    const strength = exemption.decide(sessionId, isDrifting(view, cfg), base.strength, cfg.exemptAfter)
+    const decision = strength === base.strength ? base : reminderWithStrength(view, cfg, vars, strength)
     // Subagent-origin sessions never get a session/title; fall back to the
     // label on their subagent/descriptor event (the name the UI shows).
     const hostTitle = titleOf !== null ? titleOf(session) : ''
     const title = hostTitle !== '' ? hostTitle : (subagentLabelOf(session) ?? '')
-    collector.record(sessionIdOf(session), view, decision, cfg.mode, Date.now(), title)
+    collector.record(sessionId, view, decision, cfg.mode, Date.now(), title)
     return decision.text
   }
 
