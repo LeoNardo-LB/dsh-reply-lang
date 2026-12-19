@@ -1,8 +1,10 @@
 /**
- * dsh-reply-lang settings tab. Laid out like DSH's own Settings page: a page
- * title, one rounded card per group, and a divider-per-row list whose left
- * side is a 14px title with a 12px description and whose right side is the
- * control (host Switch / Input primitives where available). Every control
+ * dsh-reply-lang configuration: the bundle's `plugins.bundle.config` entry on
+ * the Plugins page. Laid out with DSH's settings-page grammar: one rounded card
+ * per group, and a divider-per-row list whose left side is a 14px title with a
+ * 12px description and whose right side is the control (host Switch / Input
+ * primitives where available). The Plugins page draws the plugin's title and
+ * description itself, so the tab renders no header of its own. Every control
  * writes straight into the Host configuration form; the four copy fields keep
  * a local draft and save on demand; the last group polls the stats route.
  */
@@ -233,11 +235,6 @@ export function SettingsTab(props: SettingsTabProps): ReactNode {
 
   return (
     <div className="rl-root" data-rl="root">
-      <header className="rl-head">
-        <h1 className="rl-title">思考与回复语言</h1>
-        <p className="rl-subtitle">控制模型用哪种语言思考与回复，以及语言提醒的注入时机与文案。</p>
-      </header>
-
       <div className="rl-group">
         <div className="rl-card">
           <Row

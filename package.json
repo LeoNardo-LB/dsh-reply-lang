@@ -1,7 +1,7 @@
 {
   "name": "dsh-reply-lang",
   "version": "0.1.0-dev.1",
-  "description": "DSH 思考与回复语言插件：注入时机可配（自适应 / 会话一次 / 每回合 / 每步 / 固定间隔）、文案可配、语言可配（默认跟随系统），设置页可调并显示 reasoning 语言占比",
+  "description": "DSH 思考与回复语言插件：注入时机可配（自适应 / 会话一次 / 每回合 / 每步 / 固定间隔）、文案可配、语言可配（默认跟随系统），插件页可调并显示 reasoning 语言占比",
   "private": true,
   "type": "module",
   "main": "lib/index.js",
@@ -16,7 +16,7 @@
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },
     "client": {
-      "inject": ["@deepseek-ai/dsh-client-runtime", "@deepseek-ai/dsh-client-ui-settings"],
+      "inject": ["@deepseek-ai/dsh-client-runtime", "@deepseek-ai/dsh-client-ui-settings", "@deepseek-ai/dsh-client-ui-plugin-manager"],
       "platform": "web"
     }
   },

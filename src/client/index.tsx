@@ -1,7 +1,9 @@
 /**
- * dsh-reply-lang browser half: one settings.section registered while the
- * Host serves the `reply-lang` configuration form (same wiring as
- * dsh-zh-thinking / dsh-keepalive).
+ * dsh-reply-lang browser half: the bundle's own configuration on the Plugins
+ * page (`plugins.bundle.config`, keyed by the package name), registered while
+ * the Host serves the `reply-lang` namespace. DSH renders a plugin's own
+ * configuration on its Plugins page, not in Settings, so no
+ * `settings.section` is registered (same wiring as dsh-keepalive).
  */
 import type { ReactNode } from 'react'
 import { SettingsErrorBoundary, SettingsTab } from './SettingsTab.tsx'
@@ -13,14 +15,24 @@ export type { SettingsScope, SettingsTabProps } from './SettingsTab.tsx'
 /** Client services required before activation. */
 export const inject = ['slots', 'configForms']
 
-/** The Host entry id; also the configForms namespace the tab reads and writes. */
+/** The Host entry id; also the configForms namespace the page reads and writes. */
 const NS = 'reply-lang'
 
+/**
+ * Owner props the Plugins page renders a `plugins.bundle.config` entry with:
+ * it requests `view: 'page'` only, and `form` stays undefined for bundle
+ * configuration (a bundle page may hold several entries). The tab reads its
+ * own `configForms` scope through `inject`, so neither owner prop is used.
+ */
+export interface BundleConfigViewProps {
+  readonly view: 'summary' | 'page'
+  readonly form?: unknown
+}
+
 interface SlotRegistration {
-  name: 'settings.section'
-  id: string
-  order: number
-  label: () => string
+  name: 'plugins.bundle.config'
+  /** The bundle's package name: the page renders the entry on that bundle's detail page. */
+  key: string
   inject: () => { scope: SettingsScope }
 }
 
@@ -41,10 +53,10 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() =>
     ctx.configForms.whileServed([NS], () => {
       const scope = ctx.configForms.get(NS)
-      return ctx.slots.inject('settings.section', () =>
+      return ctx.slots.inject('plugins.bundle.config', () =>
         ctx.slots.register(
-          { name: 'settings.section', id: 'reply-lang', order: 60, label: () => '思考与回复语言', inject: () => ({ scope }) },
-          function ReplyLangSettingsTab(props: { scope: SettingsScope }): ReactNode {
+          { name: 'plugins.bundle.config', key: 'dsh-reply-lang', inject: () => ({ scope }) },
+          function ReplyLangBundleConfig(props: { scope: SettingsScope }): ReactNode {
             return (
               <SettingsErrorBoundary>
                 <SettingsTab scope={props.scope} />
@@ -54,5 +66,5 @@ export function apply(ctx: ClientContext): void {
         ),
       )
     }),
-  'reply-lang: settings section')
+  'reply-lang: bundle configuration')
 }

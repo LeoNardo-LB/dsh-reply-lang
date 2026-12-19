@@ -6,7 +6,7 @@ DeepSeek Harness 插件：让模型用指定语言**思考**（reasoning 通道�
 
 DeepSeek 带 tools 时 `reasoning_content` 会回传进上下文，英文推理块一旦占多数就自我强化（见 [deepseek-ai/DeepSeek-V3#1826](https://github.com/deepseek-ai/DeepSeek-V3/issues/1826)）。固定提示是软信号；本插件把提醒**贴在生成点**（经 `agent/pre-step` 注入的独立 `reply-lang-reminder` user 消息），并让你控制它的**频率与强度**。
 
-## 注入时机（设置页可选）
+## 注入时机（插件页可选）
 
 | 模式 | 行为 |
 |---|---|
@@ -18,7 +18,7 @@ DeepSeek 带 tools 时 `reasoning_content` 会回传进上下文，英文推理�
 
 提醒不走 DSH 的 runtime-context 快照：插件在 `agent/pre-step` 里往本步消息追加一条独立的 `user/message`（`source.kind = reply-lang-reminder`，`form: snapshot`，`source.sections` 只含我们自己的文本），不会夹带 working-directory、sandbox 等无关上下文。文本没变不重复注入（各模式的标记决定何时变）；自适应在漂移时会每步重复「强提醒 + 纠正」，用于计数。
 
-- 连续失效豁免：不管提醒是短提醒还是强提醒，只要连续 N 次（默认 3，设置页「失效豁免」可改，0 关闭）提醒后模型的思考或回复仍偏离目标语言，就对该会话停止注入提醒（静默）；一旦某次输出回到目标语言，计数清零、豁免自动清除，再偏离时重新提醒。
+- 连续失效豁免：不管提醒是短提醒还是强提醒，只要连续 N 次（默认 3，插件页「失效豁免」可改，0 关闭）提醒后模型的思考或回复仍偏离目标语言，就对该会话停止注入提醒（静默）；一旦某次输出回到目标语言，计数清零、豁免自动清除，再偏离时重新提醒。
 
 ## 语言
 
@@ -28,16 +28,16 @@ DeepSeek 带 tools 时 `reasoning_content` 会回传进上下文，英文推理�
 
 ## 文案
 
-四段文案（系统提示句 / 短提醒 / 强提醒 / 纠正）均可在设置页编辑，支持 `{{thinking}}` 与 `{{reply}}` 占位符，保存后立即生效。
+四段文案（系统提示句 / 短提醒 / 强提醒 / 纠正）均可在插件页编辑，支持 `{{thinking}}` 与 `{{reply}}` 占位符，保存后立即生效。
 
 ## 效果面板
 
-设置页底部显示最近 8 个会话最近 20 块 reasoning 的目标语言占比与注入强度；会话名取宿主 sessionTitle 快照，子 agent 会话没有 session/title，回退读 subagent/descriptor 的 label；数据来自 Host 的只读端点 `/plugins/dsh-reply-lang/stats`，仅本机可访问，重启后清空。
+插件页底部显示最近 8 个会话最近 20 块 reasoning 的目标语言占比与注入强度；会话名取宿主 sessionTitle 快照，子 agent 会话没有 session/title，回退读 subagent/descriptor 的 label；数据来自 Host 的只读端点 `/plugins/dsh-reply-lang/stats`，仅本机可访问，重启后清空。
 
 ## 限制
 
 - 单次 completion 内部无法注入；自适应紧跟最后一条 assistant 消息判定，漂移最早在下一步收到 `reply-lang-reminder` 消息的纠正。
-- 字符统计会把代码与标识符算作“偏离”，因此漂移阈值默认 0.4（设置页可改），按“其他语言占比 > 阈值”判定。
+- 字符统计会把代码与标识符算作“偏离”，因此漂移阈值默认 0.4（插件页可改），按“其他语言占比 > 阈值”判定。
 - 效果数据是派生缓存，会话日志才是真相源。
 
 ## 安装

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Thinking & reply language",
-    "description": "Keeps the model reasoning and replying in a language you choose; the default follows the system language on Windows, Linux and macOS. The Settings page picks when the reminder is injected (adaptive, once per session, once per user turn, after every tool call, or every N steps), edits the reminder copy with {{thinking}}/{{reply}} placeholders, sets the drift threshold, and shows the target-language share of recent reasoning blocks. Turn it off to stop all injection."
+    "description": "Keeps the model reasoning and replying in a language you choose; the default follows the system language on Windows, Linux and macOS. The plugin's page under Plugins → Installed plugins → Thinking & reply language picks when the reminder is injected (adaptive, once per session, once per user turn, after every tool call, or every N steps), edits the reminder copy with {{thinking}}/{{reply}} placeholders, sets the drift threshold, and shows the target-language share of recent reasoning blocks. Turn it off to stop all injection."
   }
 }

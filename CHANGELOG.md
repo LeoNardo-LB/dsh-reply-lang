@@ -4,6 +4,7 @@
 
 首个开发版。
 
+- 配置界面迁至插件页（标准 `plugins.bundle.config`）：按 DSH 官方约定（「自带配置的插件把配置渲染在本页而不是设置里」），client 半由 `settings.section`（id `reply-lang`）改为 `plugins.bundle.config`（key = 包名 `dsh-reply-lang`），在「插件 → 已安装插件 → 思考与回复语言」详情页的描述与行之间渲染；设置窗口不再列出该页签。页面自己画标题与描述，面板去掉重复页头。`dsh.client.inject` 追加插槽所属的 `dsh-client-ui-plugin-manager`。Host 半与统计端点无变化。
 - 提醒改为独立消息：移除 `systemPrompt.context` 注册（不再进 runtime-context 快照），改在 `agent/pre-step` 追加 `user/message`（`source.kind = reply-lang-reminder`、`form: snapshot`，section 只含本插件文本，外裹 `<system-reminder>`）；文本去重由插件自己维护（自适应漂移时每步重复强提醒）。
 - 豁免计数改为**任意强度**的连续提醒：每次偏离时发出的提醒都算一次（不再要求最强提醒），连续 N 次无效后静默，回到目标语言清零恢复。
 - 新增「连续失效豁免」：最强提醒发出后仍连续 N 次（默认 3，可配，0 关闭）思考或回复偏离目标语言，就静默该会话不再注入（Decision 为 `none`）；回到目标语言后自动清除豁免、重新开始计数。设置页新增「失效豁免」输入，效果面板强度显示中文（已豁免 / 短提醒 / 强提醒 / 强提醒 + 纠正）。
